@@ -427,14 +427,15 @@
     let filtrados = zonaSel === "TODAS" ? registros : registros.filter(r => r.zona === zonaSel);
     if (filtrados.length === 0) return [];
 
-    const maxEpoch = Math.max(...filtrados.map(r => r.epoch_ms));
+       const ahoraEpoch = Date.now();
     const UN_DIA_MS = 86400000;
 
     if (periodoSel === "HOY") {
-      filtrados = filtrados.filter(r => r.epoch_ms >= maxEpoch - UN_DIA_MS);
+      filtrados = filtrados.filter(r => r.epoch_ms >= ahoraEpoch - UN_DIA_MS);
     } else if (periodoSel === "SEMANA") {
-      filtrados = filtrados.filter(r => r.epoch_ms >= maxEpoch - (7 * UN_DIA_MS));
-    } else if (periodoSel === "PERSONALIZADO") {
+      filtrados = filtrados.filter(r => r.epoch_ms >= ahoraEpoch - (7 * UN_DIA_MS));
+    } else if (periodoSel === "PERSONALIZADO") 
+{
       const desdeVal = document.getElementById("fecha-desde").value;
       const hastaVal = document.getElementById("fecha-hasta").value;
       if (desdeVal) filtrados = filtrados.filter(r => r.epoch_ms >= Date.parse(`${desdeVal}T00:00:00Z`));
