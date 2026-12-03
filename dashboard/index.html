@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Nube Verde - Monitor Energético UEES (v2.1)</title>
+  <title>Nube Verde - Monitor Energético UEES </title>
   <style>
     :root {
       --verde-oscuro: #1b5e20;
@@ -528,7 +528,7 @@
     } else {
       banner.className = "banner-estado";
       document.getElementById("texto-banner").innerHTML =
-        `🌱 <strong>Operación Eficiente (${ultimoCiclo.potenciaTotal.toFixed(0)} W):</strong> Sin fallas reportadas en el criterio seleccionado.`;
+        `⚡ <strong>Operación Eficiente (${ultimoCiclo.potenciaTotal.toFixed(0)} W):</strong> Sin fallas reportadas en el criterio seleccionado.`;
     }
 
     dibujarGraficaBarras(registros);
