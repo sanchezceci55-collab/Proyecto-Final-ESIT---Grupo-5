@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Nube Verde - Monitor Energético UEES (v2.0)</title>
+  <title>Nube Verde - Monitor Energético UEES (v2.1)</title>
   <style>
     :root {
       --verde-oscuro: #1b5e20;
@@ -14,7 +14,6 @@
       --rojo-alerta: #c62828;
       --rojo-fondo: #ffebee;
       --gris-texto: #37474f;
-      --gris-suave: #eceff1;
       --blanco: #ffffff;
     }
 
@@ -168,7 +167,7 @@
 <header>
   <div>
     <h1>Nube Verde — UEES</h1>
-    <p>Monitor de Consumo Energético Cloud | Punto de Monitoreo: Grupos de Carga por Zona</p>
+    <p>Monitor de Consumo Energético Cloud | Punto de Monitoreo: Grupos de Carga por Zona y Dispositivo</p>
   </div>
   <div class="estado-conexion" id="badge-conexion">
     <span id="icono-conexion">🟡</span>
@@ -182,7 +181,6 @@
     <span id="fecha-actualizacion" style="font-size: 0.82rem; color: #546e7a;">Última actualización: --</span>
   </div>
 
-  <!-- Controles de Zona, Período Temporal y Matriz de Pruebas -->
   <div class="panel-controles">
     <div class="grupo-control">
       <label for="filtro-zona">Zona del Campus</label>
@@ -196,10 +194,17 @@
     </div>
 
     <div class="grupo-control">
+      <label for="filtro-dispositivo">Punto / Dispositivo</label>
+      <select id="filtro-dispositivo">
+        <option value="TODOS">Todos los dispositivos</option>
+      </select>
+    </div>
+
+    <div class="grupo-control">
       <label for="filtro-periodo">Rango de Tiempo</label>
       <select id="filtro-periodo">
         <option value="TODO">Todo el historial disponible</option>
-        <option value="HOY">Hoy (Últimas 24h del dataset)</option>
+        <option value="HOY">Hoy (Últimas 24 horas)</option>
         <option value="SEMANA">Última semana (7 días)</option>
         <option value="PERSONALIZADO">Rango de fechas específico</option>
       </select>
@@ -218,10 +223,10 @@
     <div class="grupo-control" id="contenedor-escenario-local">
       <label for="escenario-prueba">Escenario de Prueba (QA)</label>
       <select id="escenario-prueba">
-        <option value="NORMAL">Normal (Operación estándar + 1 falla 0W)</option>
+        <option value="NORMAL">Normal (Operación estándar + falla 0W)</option>
         <option value="ALTO">Consumo Alto (Pico máximo simultáneo)</option>
-        <option value="INVERTIDO">Orden Invertido (Validación sort timestamp)</option>
-        <option value="VACIO">Ausencia de Datos (Lista vacía [])</option>
+        <option value="INVERTIDO">Orden Invertido (Orden Cronologico)</option>
+        <option value="VACIO">Ausencia de Datos (Lista vacía)</option>
         <option value="ERROR_RED">Desconexión / Error de API (HTTP 503)</option>
       </select>
     </div>
@@ -230,10 +235,9 @@
   </div>
 
   <div class="subtitulo-periodo" id="resumen-contexto">
-    Mostrando: Todas las zonas | Período: Todo el historial disponible | Ciclos analizados: 0
+    Mostrando: Todas las zonas | Punto: Todos los dispositivos | Período: Todo el historial disponible | Ciclos analizados: 0
   </div>
 
-  <!-- 6 KPIs completos incluyendo Promedio y Máximo del intervalo -->
   <div class="grid-kpis">
     <div class="kpi-card">
       <div class="kpi-titulo">Potencia Actual (Último Ciclo)</div>
@@ -267,7 +271,6 @@
     </div>
   </div>
 
-  <!-- 3 Gráficas Nativas en Canvas -->
   <div class="grid-graficas">
     <div class="grafica-card">
       <h3 id="titulo-barras">Consumo Acumulado por Zona (kWh) — Período Seleccionado</h3>
@@ -283,20 +286,56 @@
     </div>
   </div>
 </div>
+
 <footer>
   Nube Verde UEES • Ingeniería en Servicios en la Nube • Arquitectura Desacoplada (FastAPI ➔ Dashboard)
 </footer>
 
 <script>
-  // =========================================================================
-  // CONFIGURACIÓN DE CONEXIÓN (Cambiar a false al conectar FastAPI en vivo)
-  // =========================================================================
   const MODO_PRUEBA_LOCAL = true;
-  const API_BASE_URL = "https://azurewebsites.net"; // URL de Josué
+  const API_BASE_URL = "https://tu-api-fastapi.azurewebsites.net";
 
-  // =========================================================================
-  // NORMALIZADOR DE CONTRATO API (Soporta objeto Firebase/FastAPI o Arreglo)
-  // =========================================================================
+  const INVENTARIO_DISPOSITIVOS = [
+    { id: "lab_a_pc_grupo", zona: "Laboratorio_A", nombre: "Lab A — Grupo PCs (20)" },
+    { id: "lab_a_clima_01", zona: "Laboratorio_A", nombre: "Lab A — Aire Acondicionado 01" },
+    { id: "lab_a_proy_01", zona: "Laboratorio_A", nombre: "Lab A — Proyector 01" },
+    { id: "lab_a_ilum_grupo", zona: "Laboratorio_A", nombre: "Lab A — Iluminación" },
+    { id: "lab_b_pc_grupo", zona: "Laboratorio_B", nombre: "Lab B — Grupo PCs (16)" },
+    { id: "lab_b_clima_01", zona: "Laboratorio_B", nombre: "Lab B — Aire Acondicionado 01" },
+    { id: "lab_b_proy_01", zona: "Laboratorio_B", nombre: "Lab B — Proyector 01" },
+    { id: "lab_b_ilum_grupo", zona: "Laboratorio_B", nombre: "Lab B — Iluminación" },
+    { id: "oficina_pc_grupo", zona: "Oficina_Administrativa", nombre: "Oficina — Grupo PCs (6)" },
+    { id: "oficina_clima_01", zona: "Oficina_Administrativa", nombre: "Oficina — Aire Acondicionado 01" },
+    { id: "oficina_imp_01", zona: "Oficina_Administrativa", nombre: "Oficina — Impresora Multifunción" },
+    { id: "oficina_ilum_grupo", zona: "Oficina_Administrativa", nombre: "Oficina — Iluminación" },
+    { id: "aula_proy_01", zona: "Aula_101", nombre: "Aula 101 — Proyector 01" },
+    { id: "aula_vent_grupo", zona: "Aula_101", nombre: "Aula 101 — Ventiladores (2)" },
+    { id: "aula_ilum_grupo", zona: "Aula_101", nombre: "Aula 101 — Iluminación (8)" },
+    { id: "aula_tomas_01", zona: "Aula_101", nombre: "Aula 101 — Tomas Auxiliares" }
+  ];
+
+  function actualizarOpcionesDispositivo() {
+    const zonaSel = document.getElementById("filtro-zona").value;
+    const selectDisp = document.getElementById("filtro-dispositivo");
+    const valorPrevio = selectDisp.value;
+
+    const listaFiltrada = zonaSel === "TODAS"
+      ? INVENTARIO_DISPOSITIVOS
+      : INVENTARIO_DISPOSITIVOS.filter(d => d.zona === zonaSel);
+
+    selectDisp.innerHTML = `<option value="TODOS">Todos los dispositivos (${listaFiltrada.length})</option>`;
+    listaFiltrada.forEach(d => {
+      const opt = document.createElement("option");
+      opt.value = d.id;
+      opt.textContent = d.nombre;
+      selectDisp.appendChild(opt);
+    });
+
+    if (listaFiltrada.some(d => d.id === valorPrevio)) {
+      selectDisp.value = valorPrevio;
+    }
+  }
+
   function normalizarRespuestaLecturas(payload) {
     if (!payload) return [];
     let listaCruda = [];
@@ -304,7 +343,6 @@
     if (Array.isArray(payload)) {
       listaCruda = payload;
     } else if (payload.lecturas && typeof payload.lecturas === "object") {
-      // Contrato FastAPI: { total: N, lecturas: { "-P72x...": { ... } } }
       listaCruda = Array.isArray(payload.lecturas)
         ? payload.lecturas
         : Object.values(payload.lecturas);
@@ -312,7 +350,6 @@
       listaCruda = Object.values(payload);
     }
 
-    // Validación estricta de campos y regla física: apagado/falla => 0.0 W y 0.0 kWh
     return listaCruda
       .filter(item => item && typeof item === "object" && item.id_dispositivo && item.zona)
       .map(item => {
@@ -334,13 +371,9 @@
         };
       })
       .filter(item => !Number.isNaN(item.epoch_ms) && item.epoch_ms > 0)
-      // Ordenamiento cronológico estricto ascendente por timestamp
       .sort((a, b) => a.epoch_ms - b.epoch_ms);
   }
 
-  // =========================================================================
-  // DATASETS DE PRUEBA CONTROLADOS (Cumplen formato real del simulador)
-  // =========================================================================
   function obtenerDatosSimulados(escenario) {
     if (escenario === "ERROR_RED") {
       throw new Error("HTTP 503 Service Unavailable: No se pudo conectar con el servidor FastAPI.");
@@ -352,19 +385,16 @@
     const base = {
       total: 12,
       lecturas: {
-        // Ciclo 1 (hace 3 días - para probar filtro Semana vs Hoy)
         "-P70a01": { id_ciclo: "ciclo_1795100000", id_dispositivo: "lab_a_pc_grupo", zona: "Laboratorio_A", cantidad_equipos: 20, estado: "encendido", potencia_estimada_w: 2950.0, consumo_kwh: 0.0492, timestamp_inicio: "2026-11-19T15:00:00+00:00", timestamp_fin: "2026-11-19T15:01:00+00:00" },
         "-P70a02": { id_ciclo: "ciclo_1795100000", id_dispositivo: "lab_b_pc_grupo", zona: "Laboratorio_B", cantidad_equipos: 16, estado: "encendido", potencia_estimada_w: 2350.0, consumo_kwh: 0.0392, timestamp_inicio: "2026-11-19T15:00:00+00:00", timestamp_fin: "2026-11-19T15:01:00+00:00" },
         "-P70a03": { id_ciclo: "ciclo_1795100000", id_dispositivo: "oficina_pc_grupo", zona: "Oficina_Administrativa", cantidad_equipos: 6, estado: "encendido", potencia_estimada_w: 710.0, consumo_kwh: 0.0118, timestamp_inicio: "2026-11-19T15:00:00+00:00", timestamp_fin: "2026-11-19T15:01:00+00:00" },
         "-P70a04": { id_ciclo: "ciclo_1795100000", id_dispositivo: "aula_ilum_grupo", zona: "Aula_101", cantidad_equipos: 8, estado: "encendido", potencia_estimada_w: 144.0, consumo_kwh: 0.0024, timestamp_inicio: "2026-11-19T15:00:00+00:00", timestamp_fin: "2026-11-19T15:01:00+00:00" },
 
-        // Ciclo 2 (Hoy 09:44 AM UTC-6 -> 15:44 UTC)
         "-P72v01": { id_ciclo: "ciclo_1795362245", id_dispositivo: "lab_a_pc_grupo", zona: "Laboratorio_A", cantidad_equipos: 20, estado: "encendido", potencia_estimada_w: 3017.53, consumo_kwh: 0.0503, timestamp_inicio: "2026-11-22T15:43:05+00:00", timestamp_fin: "2026-11-22T15:44:05+00:00" },
         "-P72v02": { id_ciclo: "ciclo_1795362245", id_dispositivo: "lab_b_clima_01", zona: "Laboratorio_B", cantidad_equipos: 1, estado: "encendido", potencia_estimada_w: 1243.27, consumo_kwh: 0.0207, timestamp_inicio: "2026-11-22T15:43:06+00:00", timestamp_fin: "2026-11-22T15:44:06+00:00" },
         "-P72v03": { id_ciclo: "ciclo_1795362245", id_dispositivo: "oficina_imp_01", zona: "Oficina_Administrativa", cantidad_equipos: 1, estado: "apagado", potencia_estimada_w: 0.0, consumo_kwh: 0.0, timestamp_inicio: "2026-11-22T15:43:08+00:00", timestamp_fin: "2026-11-22T15:44:08+00:00" },
         "-P72v04": { id_ciclo: "ciclo_1795362245", id_dispositivo: "aula_proy_01", zona: "Aula_101", cantidad_equipos: 1, estado: "encendido", potencia_estimada_w: 248.93, consumo_kwh: 0.0041, timestamp_inicio: "2026-11-22T15:43:10+00:00", timestamp_fin: "2026-11-22T15:44:10+00:00" },
 
-        // Ciclo 3 (Hoy 09:48 AM UTC-6 -> 15:48 UTC - Incluye falla en 0.0 W)
         "-P72w01": { id_ciclo: "ciclo_1795362485", id_dispositivo: "lab_a_pc_grupo", zona: "Laboratorio_A", cantidad_equipos: 20, estado: "encendido", potencia_estimada_w: 3119.96, consumo_kwh: 0.0520, timestamp_inicio: "2026-11-22T15:47:05+00:00", timestamp_fin: "2026-11-22T15:48:05+00:00" },
         "-P72w02": { id_ciclo: "ciclo_1795362485", id_dispositivo: "lab_a_proy_01", zona: "Laboratorio_A", cantidad_equipos: 1, estado: "falla", potencia_estimada_w: 0.0, consumo_kwh: 0.0, timestamp_inicio: "2026-11-22T15:47:06+00:00", timestamp_fin: "2026-11-22T15:48:06+00:00" },
         "-P72w03": { id_ciclo: "ciclo_1795362485", id_dispositivo: "oficina_pc_grupo", zona: "Oficina_Administrativa", cantidad_equipos: 6, estado: "encendido", potencia_estimada_w: 742.77, consumo_kwh: 0.0124, timestamp_inicio: "2026-11-22T15:47:07+00:00", timestamp_fin: "2026-11-22T15:48:07+00:00" },
@@ -378,7 +408,7 @@
       base.lecturas["-P72x03"] = { id_ciclo: "ciclo_1795362800", id_dispositivo: "lab_b_pc_grupo", zona: "Laboratorio_B", cantidad_equipos: 16, estado: "encendido", potencia_estimada_w: 2490.0, consumo_kwh: 0.0415, timestamp_inicio: "2026-11-22T16:10:00+00:00", timestamp_fin: "2026-11-22T16:11:00+00:00" };
       base.lecturas["-P72x04"] = { id_ciclo: "ciclo_1795362800", id_dispositivo: "lab_b_clima_01", zona: "Laboratorio_B", cantidad_equipos: 1, estado: "encendido", potencia_estimada_w: 1255.0, consumo_kwh: 0.0209, timestamp_inicio: "2026-11-22T16:10:00+00:00", timestamp_fin: "2026-11-22T16:11:00+00:00" };
       base.lecturas["-P72x05"] = { id_ciclo: "ciclo_1795362800", id_dispositivo: "oficina_clima_01", zona: "Oficina_Administrativa", cantidad_equipos: 1, estado: "encendido", potencia_estimada_w: 930.0, consumo_kwh: 0.0155, timestamp_inicio: "2026-11-22T16:10:00+00:00", timestamp_fin: "2026-11-22T16:11:00+00:00" };
-      base.lecturas["-P72x06"] = { id_ciclo: "ciclo_1795362800", id_dispositivo: "aula_total_nominal", zona: "Aula_101", cantidad_equipos: 12, estado: "encendido", potencia_estimada_w: 605.0, consumo_kwh: 0.0101, timestamp_inicio: "2026-11-22T16:10:00+00:00", timestamp_fin: "2026-11-22T16:11:00+00:00" };
+      base.lecturas["-P72x06"] = { id_ciclo: "ciclo_1795362800", id_dispositivo: "aula_proy_01", zona: "Aula_101", cantidad_equipos: 1, estado: "encendido", potencia_estimada_w: 255.0, consumo_kwh: 0.0043, timestamp_inicio: "2026-11-22T16:10:00+00:00", timestamp_fin: "2026-11-22T16:11:00+00:00" };
     }
 
     if (escenario === "INVERTIDO") {
@@ -391,9 +421,6 @@
     return base;
   }
 
-  // =========================================================================
-  // LIMPIEZA COMPLETA DE INTERFAZ Y LIENZOS ANTE VACÍO O ERROR
-  // =========================================================================
   function limpiarInterfaz(mensaje, tipoBanner = "banner-alerta") {
     document.getElementById("kpi-potencia").textContent = "0.00 W";
     document.getElementById("kpi-ultimo-ts").textContent = "Ciclo: Sin datos";
@@ -404,7 +431,7 @@
     document.getElementById("kpi-equipos").textContent = "0 equipos individuales";
     document.getElementById("kpi-fallas").textContent = "0";
 
-        const banner = document.getElementById("banner-mensaje");
+    const banner = document.getElementById("banner-mensaje");
     banner.className = `banner-estado ${tipoBanner}`;
     document.getElementById("texto-banner").innerHTML = mensaje;
 
@@ -423,19 +450,23 @@
 
   function aplicarFiltros(registros) {
     const zonaSel = document.getElementById("filtro-zona").value;
+    const dispSel = document.getElementById("filtro-dispositivo").value;
     const periodoSel = document.getElementById("filtro-periodo").value;
+
     let filtrados = zonaSel === "TODAS" ? registros : registros.filter(r => r.zona === zonaSel);
+    if (dispSel !== "TODOS") {
+      filtrados = filtrados.filter(r => r.id_dispositivo === dispSel);
+    }
     if (filtrados.length === 0) return [];
 
-       const ahoraEpoch = Date.now();
+    const ahoraEpoch = Date.now();
     const UN_DIA_MS = 86400000;
 
     if (periodoSel === "HOY") {
       filtrados = filtrados.filter(r => r.epoch_ms >= ahoraEpoch - UN_DIA_MS);
     } else if (periodoSel === "SEMANA") {
       filtrados = filtrados.filter(r => r.epoch_ms >= ahoraEpoch - (7 * UN_DIA_MS));
-    } else if (periodoSel === "PERSONALIZADO") 
-{
+    } else if (periodoSel === "PERSONALIZADO") {
       const desdeVal = document.getElementById("fecha-desde").value;
       const hastaVal = document.getElementById("fecha-hasta").value;
       if (desdeVal) filtrados = filtrados.filter(r => r.epoch_ms >= Date.parse(`${desdeVal}T00:00:00Z`));
@@ -446,12 +477,13 @@
 
   function renderizarDashboard(registros) {
     const zonaTexto = document.getElementById("filtro-zona").selectedOptions[0].text;
+    const dispTexto = document.getElementById("filtro-dispositivo").selectedOptions[0].text;
     const periodoTexto = document.getElementById("filtro-periodo").selectedOptions[0].text;
 
     if (!registros || registros.length === 0) {
       document.getElementById("resumen-contexto").textContent =
-        `Mostrando: ${zonaTexto} | Período: ${periodoTexto} | Ciclos analizados: 0`;
-      limpiarInterfaz("⚠️ <strong>Sin datos:</strong> No se encontraron lecturas para la zona y rango temporal seleccionados.", "banner-alerta");
+        `Mostrando: ${zonaTexto} | Punto: ${dispTexto} | Período: ${periodoTexto} | Ciclos analizados: 0`;
+      limpiarInterfaz("⚠️ <strong>Sin datos:</strong> No se encontraron lecturas para la zona, punto y rango temporal seleccionados.", "banner-alerta");
       return;
     }
 
@@ -478,7 +510,7 @@
     const totalFallas = registros.filter(r => r.estado === "falla").length;
 
     document.getElementById("resumen-contexto").textContent =
-      `Mostrando: ${zonaTexto} | Período: ${periodoTexto} | Ciclos analizados: ${ciclosOrdenados.length} (${registros.length} registros)`;
+      `Mostrando: ${zonaTexto} | Punto: ${dispTexto} | Período: ${periodoTexto} | Ciclos analizados: ${ciclosOrdenados.length} (${registros.length} registros)`;
     document.getElementById("kpi-potencia").textContent = `${ultimoCiclo.potenciaTotal.toFixed(2)} W`;
     document.getElementById("kpi-ultimo-ts").textContent = `Último: ${ultimoCiclo.timestamp.replace("T", " ").slice(0, 19)} UTC`;
     document.getElementById("kpi-promedio").textContent = `${potenciaPromedio.toFixed(2)} W`;
@@ -492,11 +524,11 @@
     if (totalFallas > 0) {
       banner.className = "banner-estado banner-alerta";
       document.getElementById("texto-banner").innerHTML =
-        `🔧 <strong>Alerta de Mantenimiento Nube Verde:</strong> Se detectaron <strong>${totalFallas} registro(s) en falla (0.0 W)</strong> en el período seleccionado.`;
+        `🔧 <strong>Alerta de Mantenimiento Nube Verde:</strong> Se detectaron <strong>${totalFallas} registro(s) en falla (0.0 W)</strong> en el criterio seleccionado.`;
     } else {
       banner.className = "banner-estado";
       document.getElementById("texto-banner").innerHTML =
-        `🌱 <strong>Operación Eficiente (${ultimoCiclo.potenciaTotal.toFixed(0)} W):</strong> Sin fallas reportadas en el período seleccionado.`;
+        `🌱 <strong>Operación Eficiente (${ultimoCiclo.potenciaTotal.toFixed(0)} W):</strong> Sin fallas reportadas en el criterio seleccionado.`;
     }
 
     dibujarGraficaBarras(registros);
@@ -608,7 +640,7 @@
         respuestaCruda = obtenerDatosSimulados(document.getElementById("escenario-prueba").value);
       } else {
         document.getElementById("contenedor-escenario-local").style.display = "none";
-                const resp = await fetch(`${API_BASE_URL}/lecturas`);
+        const resp = await fetch(`${API_BASE_URL}/lecturas`);
         if (!resp.ok) throw new Error(`Error HTTP ${resp.status} al consultar FastAPI`);
         respuestaCruda = await resp.json();
         document.getElementById("icono-conexion").textContent = "🟢";
@@ -626,13 +658,20 @@
     document.getElementById("contenedor-hasta").style.display = esPers ? "flex" : "none";
     cargarYProcesar();
   });
-  document.getElementById("filtro-zona").addEventListener("change", cargarYProcesar);
+
+  document.getElementById("filtro-zona").addEventListener("change", () => {
+    actualizarOpcionesDispositivo();
+    cargarYProcesar();
+  });
+
+  document.getElementById("filtro-dispositivo").addEventListener("change", cargarYProcesar);
   document.getElementById("escenario-prueba").addEventListener("change", cargarYProcesar);
   document.getElementById("btn-actualizar").addEventListener("click", cargarYProcesar);
-  window.addEventListener("DOMContentLoaded", cargarYProcesar);
+
+  window.addEventListener("DOMContentLoaded", () => {
+    actualizarOpcionesDispositivo();
+    cargarYProcesar();
+  });
 </script>
 </body>
 </html>
-
-
-
