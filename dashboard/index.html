@@ -631,7 +631,7 @@
     });
   }
 
-  async function cargarYProcesar() {
+   async function cargarYProcesar() {
     document.getElementById("fecha-actualizacion").textContent =
       `Última actualización: ${new Date().toLocaleString("es-SV", { hour12: false })}`;
     try {
@@ -645,12 +645,21 @@
         respuestaCruda = await resp.json();
         document.getElementById("icono-conexion").textContent = "🟢";
         document.getElementById("texto-conexion").textContent = "FastAPI Conectada en Vivo";
+        const badge = document.getElementById("icono-conexion").parentElement;
+        if (badge) { badge.style.backgroundColor = ""; badge.style.borderColor = ""; }
       }
       renderizarDashboard(aplicarFiltros(normalizarRespuestaLecturas(respuestaCruda)));
     } catch (error) {
+      document.getElementById("icono-conexion").textContent = "🔴";
+      document.getElementById("texto-conexion").textContent = "FastAPI Desconectada";
+      const badge = document.getElementById("icono-conexion").parentElement;
+      if (badge) { badge.style.backgroundColor = "rgba(220, 38, 38, 0.25)"; badge.style.borderColor = "#ef4444"; }
       limpiarInterfaz(`❌ <strong>Error de Comunicación / Desconexión:</strong> ${error.message}`, "banner-error");
+      document.getElementById("resumen-contexto").textContent = "Mostrando: Sin conexión con el servidor | Ciclos analizados: 0";
+
     }
   }
+
 
   document.getElementById("filtro-periodo").addEventListener("change", (e) => {
     const esPers = e.target.value === "PERSONALIZADO";
